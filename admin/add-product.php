@@ -1,0 +1,198 @@
+<?php session_start();
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+  header("Location: ../login.php");
+  exit;
+}
+include '../navbar.php';
+require_once '../db/conn.php';
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+  header("Location: ../login.php");
+  exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $nama = $_POST['nama_produk'];
+  $deskripsi = $_POST['deskripsi'];
+  $ukuran = $_POST['ukuran'];
+  $harga = $_POST['harga'];
+  $diskon = $_POST['diskon'];
+  $stok = $_POST['stok'];
+  $alamat = $_POST['alamat_toko'];
+  $owner = $_SESSION['user_id'];
+
+  $gambar_path = '';
+  if (isset($_FILES['gambar']) && $_FILES['gambar']['error'] === UPLOAD_ERR_OK) {
+    $filename = time() . '_' . basename($_FILES['gambar']['name']);
+    $target_dir = '../assets/images/';
+    $target_file = $target_dir . $filename;
+
+    if (!is_dir($target_dir)) {
+      mkdir($target_dir, 0777, true);
+    }
+
+    if (move_uploaded_file($_FILES['gambar']['tmp_name'], $target_file)) {
+      $gambar_path = 'assets/images/' . $filename;
+    }
+  }
+
+  $stmt = $conn->prepare("INSERT INTO products (nama_produk, deskripsi, ukuran, harga, diskon, stok, gambar, alamat_toko, owner)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  $stmt->bind_param("sssdiissi", $nama, $deskripsi, $ukuran, $harga, $diskon, $stok, $gambar_path, $alamat, $owner);
+
+  if ($stmt->execute()) {
+    header("Location: all-products.php");
+    exit;
+  } else {
+    echo "Gagal menambahkan produk: " . $conn->error;
+  }
+}
+
+?>
+
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/admin.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+.upload-box {
+  border: 2px dashed #ccc;
+  padding: 20px;
+  text-align: center;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+.upload-box.highlight {
+  border-color: #00b894;
+  background-color: #f0f9f6;
+}
+.upload-box p {
+  margin: 10px 0;
+  color: #666;
+}
+#preview-img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+</style>
+
+<div class="admin-container">
+  <?php include 'sidebar.php'; ?>
+
+  <main class="dashboard-content">
+    <div class="topbar">
+      <div>
+        <h2>Product Details</h2>
+        <p class="breadcrumb">Home > All Products > Add New Product</p>
+      </div>
+    </div>
+
+    <div class="form-box">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-grid">
+          <div class="form-left">
+            <label>Nama Produk</label>
+            <input type="text" name="nama_produk" placeholder="Type name here">
+
+            <label>Deskripsi</label>
+            <textarea name="deskripsi" rows="4" placeholder="Type Description here"></textarea>
+
+            <div class="row">
+              <div>
+                <label>Ukuran</label>
+                <select name="ukuran">
+                  <option value="">Pilih Ukuran</option>
+                  <option value="250ml">250ml</option>
+                  <option value="500ml">500ml</option>
+                  <option value="1liter">1 Liter</option>
+                </select>
+              </div>
+              <div>
+                <label>Stok</label>
+                <input type="number" name="stok" value="0">
+              </div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>Harga</label>
+                <input type="number" name="harga" placeholder="Rp">
+              </div>
+              <div>
+                <label>Diskon%</label>
+                <input type="number" name="diskon" placeholder="%">
+              </div>
+            </div>
+
+            <label>Alamat Toko</label>
+            <input type="text" name="alamat_toko" placeholder="Type name here">
+          </div>
+
+          <div class="form-right">
+            <label>Upload Gambar</label>
+            <div class="upload-box" id="drop-area">
+              <input type="file" name="gambar" id="gambar" accept="image/png, image/jpeg" hidden>
+              <div id="preview-box" onclick="document.getElementById('gambar').click()">
+                <p id="drop-text">Drop your image here or click to browse<br><small>Jpeg, png allowed</small></p>
+                <img id="preview-img" src="" alt="Preview" style="display:none;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-buttons">
+          <button type="submit" class="btn-delete">Submit</button>
+          <button type="button" onclick="window.history.back();" class="btn-cancel">CANCEL</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+const dropArea = document.getElementById("drop-area");
+const inputFile = document.getElementById("gambar");
+const previewImg = document.getElementById("preview-img");
+const dropText = document.getElementById("drop-text");
+
+dropArea.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropArea.classList.add("highlight");
+});
+
+dropArea.addEventListener("dragleave", () => {
+  dropArea.classList.remove("highlight");
+});
+
+dropArea.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropArea.classList.remove("highlight");
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith("image/")) {
+    inputFile.files = e.dataTransfer.files;
+    showPreview(file);
+  }
+});
+
+inputFile.addEventListener("change", () => {
+  const file = inputFile.files[0];
+  if (file && file.type.startsWith("image/")) {
+    showPreview(file);
+  }
+});
+
+function showPreview(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    previewImg.src = e.target.result;
+    previewImg.style.display = "block";
+    dropText.style.display = "none";
+  }
+  reader.readAsDataURL(file);
+}
+</script>
+
+<?php include '../footer.php'; ?>
